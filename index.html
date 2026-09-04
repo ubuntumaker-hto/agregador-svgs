@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agregador de SVGs - NuRIA</title>
+    <meta name="description" content="Organize automaticamente vários arquivos SVG em pranchas A4, A3 ou B5, preservando as dimensões originais.">
+    <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<main class="container">
+    <header class="cabecalho">
+        <div>
+            <h1>Agregador de SVGs - NuRIA</h1>
+            <p>Selecione uma pasta com arquivos SVG e organize automaticamente as peças em pranchas para corte a laser.</p>
+        </div>
+        <div id="statusAplicacao" class="status-aplicacao ok">Pronto</div>
+    </header>
+
+    <div class="painel">
+        <section class="visualizacao">
+            <div class="visualizacao-cabecalho">
+                <div>
+                    <h2>Visualização da prancha</h2>
+                    <p>As peças mantêm suas dimensões físicas originais.</p>
+                </div>
+                <div id="resumoPranchas" class="resumo-pranchas">Nenhuma prancha gerada.</div>
+            </div>
+
+            <div class="navegacao-prancha">
+                <button id="pranchaAnterior" class="botao-secundario botao-pequeno" disabled>← Anterior</button>
+                <strong id="indicadorPrancha">Prancha —</strong>
+                <button id="proximaPrancha" class="botao-secundario botao-pequeno" disabled>Próxima →</button>
+            </div>
+
+            <div class="preview-scroll">
+                <div id="previewFolha" class="preview-folha vazio">
+                    <div class="preview-vazio">
+                        <strong>Nenhuma prancha gerada</strong>
+                        <span>Selecione uma pasta com SVGs e clique em “Gerar pranchas”.</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="detalhesPrancha" class="detalhes-prancha">—</div>
+
+            <div class="acoes-preview">
+                <button id="baixarPrancha" disabled>Baixar prancha atual</button>
+                <button id="baixarTodas" class="botao-destaque" disabled>Baixar todas (.zip)</button>
+            </div>
+
+            <div id="mensagem" class="mensagem"></div>
+        </section>
+
+        <section class="controles">
+            <div class="separador primeira-secao">Arquivos</div>
+
+            <div class="grupo-controle">
+                <label>Pasta com os SVGs</label>
+                <label for="pastaSvg" class="botao-upload">Selecionar pasta</label>
+                <input type="file" id="pastaSvg" accept=".svg,image/svg+xml" webkitdirectory directory multiple hidden>
+                <small>O navegador processa os arquivos localmente. Nenhum SVG é enviado para um servidor.</small>
+            </div>
+
+            <div class="grupo-controle">
+                <label>Ou selecione arquivos individualmente</label>
+                <label for="arquivosSvg" class="botao-upload botao-upload-secundario">Selecionar SVGs</label>
+                <input type="file" id="arquivosSvg" accept=".svg,image/svg+xml" multiple hidden>
+            </div>
+
+            <div class="resumo-arquivos">
+                <div>
+                    <span>Arquivos válidos</span>
+                    <strong id="quantidadeArquivos">0</strong>
+                </div>
+                <div>
+                    <span>Área total das peças</span>
+                    <strong id="areaTotalPecas">—</strong>
+                </div>
+            </div>
+
+            <div id="listaArquivos" class="lista-arquivos">Nenhum arquivo selecionado.</div>
+
+            <div class="separador">Prancha</div>
+
+            <div class="grupo-controle">
+                <label for="formatoFolha">Formato da folha</label>
+                <select id="formatoFolha">
+                    <option value="A4" selected>A4 — 210 × 297 mm</option>
+                    <option value="A3">A3 — 297 × 420 mm</option>
+                    <option value="B5">B5 (ISO) — 176 × 250 mm</option>
+                </select>
+            </div>
+
+            <div class="grupo-controle">
+                <label for="orientacaoFolha">Orientação</label>
+                <select id="orientacaoFolha">
+                    <option value="auto" selected>Automática</option>
+                    <option value="retrato">Retrato</option>
+                    <option value="paisagem">Paisagem</option>
+                </select>
+                <small>No modo automático o sistema testa retrato e paisagem e escolhe a opção que utiliza menos folhas.</small>
+            </div>
+
+            <div class="grade-parametros">
+                <div class="grupo-controle">
+                    <label for="margemFolha">Margem externa</label>
+                    <div class="campo-unidade">
+                        <input type="number" id="margemFolha" value="5" min="0" max="30" step="0.5">
+                        <span>mm</span>
+                    </div>
+                </div>
+
+                <div class="grupo-controle">
+                    <label for="espacamentoPecas">Espaçamento</label>
+                    <div class="campo-unidade">
+                        <input type="number" id="espacamentoPecas" value="2" min="0" max="20" step="0.5">
+                        <span>mm</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="separador">Otimização</div>
+
+            <div class="grupo-controle">
+                <label class="opcao-checkbox">
+                    <input type="checkbox" id="permitirRotacao" checked>
+                    <span>
+                        <strong>Permitir rotação de 90°</strong>
+                        <small>Melhora o aproveitamento da folha sem alterar o tamanho da peça.</small>
+                    </span>
+                </label>
+            </div>
+
+            <div class="grupo-controle">
+                <label class="opcao-checkbox">
+                    <input type="checkbox" id="exibirNomes">
+                    <span>
+                        <strong>Mostrar nomes na prévia</strong>
+                        <small>Os nomes aparecem apenas na tela e não são incluídos no SVG final.</small>
+                    </span>
+                </label>
+            </div>
+
+            <div class="separador">Saída</div>
+
+            <div class="padrao-nome">
+                <span>Nome dos arquivos</span>
+                <code id="exemploNomeArquivo">prancha_A4_corte_1.svg</code>
+            </div>
+
+            <button id="gerarPranchas" class="botao-gerar" disabled>Gerar pranchas</button>
+        </section>
+    </div>
+
+    <footer class="rodape">NuRIA — Núcleo de Pesquisas em Robótica e IA</footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script src="script.js?v=1"></script>
+</body>
+</html>
