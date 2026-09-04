@@ -51,11 +51,19 @@ button:disabled { background: #aaa; cursor: default; }
 .resumo-arquivos span { display: block; margin-bottom: 2px; color: #777; font-size: 8px; text-transform: uppercase; }
 .resumo-arquivos strong { font-size: 12px; }
 .lista-arquivos { max-height: 135px; overflow: auto; padding: 6px 7px; background: white; border: 1px solid #ddd; border-radius: 5px; color: #666; font-size: 9px; line-height: 1.4; }
-.arquivo-item { display: grid; grid-template-columns: 1fr auto; gap: 7px; padding: 3px 0; border-bottom: 1px solid #f0f0f0; }
+.arquivo-item { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 7px; align-items: start; padding: 5px 0; border-bottom: 1px solid #f0f0f0; }
 .arquivo-item:last-child { border-bottom: 0; }
+.arquivo-item input[type="checkbox"] { width: 15px; height: 15px; margin: 1px 0 0; cursor: pointer; }
+.arquivo-item-conteudo { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .arquivo-item strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .arquivo-item span { color: #888; }
 .arquivo-item.aviso { color: #9b6400; }
+.arquivo-item.excluido { opacity: .48; }
+.arquivo-item.excluido strong { text-decoration: line-through; }
+.arquivo-item-invalido { grid-template-columns: minmax(0, 1fr); }
+.acoes-selecao-arquivos { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 4px; }
+.botao-mini { min-height: 29px; padding: 5px 8px; font-size: 9px; }
+.ajuda-lista { display: block; margin: 0 0 5px; color: #777; font-size: 9px; line-height: 1.35; }
 .grade-parametros { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
 .campo-unidade { display: grid; grid-template-columns: 1fr 32px; gap: 3px; }
 .campo-unidade span { display: flex; align-items: center; justify-content: center; height: 31px; background: #eee; border-radius: 5px; color: #666; font-size: 10px; }

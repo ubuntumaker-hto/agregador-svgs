@@ -189,3 +189,15 @@ O empacotamento e a geração dos SVGs são executados diretamente pelo JavaScri
 ## Projeto
 
 Desenvolvido no contexto das atividades do **NuRIA — Núcleo de Pesquisas em Robótica e IA**.
+
+## Seleção individual dos arquivos
+
+Depois de carregar uma pasta ou vários SVGs, cada arquivo válido aparece com uma caixa de seleção.
+
+- arquivos marcados são incluídos nas pranchas;
+- arquivos desmarcados permanecem na lista, mas são excluídos do empacotamento;
+- é possível incluí-los novamente a qualquer momento;
+- os botões **Selecionar todos** e **Desmarcar todos** permitem alterar a seleção em lote.
+
+Ao marcar ou desmarcar um arquivo, as pranchas são **recalculadas automaticamente**. Não é necessário pressionar novamente **Gerar pranchas**. A distribuição, a quantidade de folhas e o aproveitamento são atualizados imediatamente.
+

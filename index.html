@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Agregador de SVGs - NuRIA</title>
     <meta name="description" content="Organize automaticamente vários arquivos SVG em pranchas A4, A3 ou B5, preservando as dimensões originais.">
-    <link rel="stylesheet" href="style.css?v=1">
+    <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <main class="container">
@@ -70,14 +70,39 @@
 
             <div class="resumo-arquivos">
                 <div>
-                    <span>Arquivos válidos</span>
+                    <span>Selecionados</span>
                     <strong id="quantidadeArquivos">0</strong>
                 </div>
                 <div>
-                    <span>Área total das peças</span>
+                    <span>Área selecionada</span>
                     <strong id="areaTotalPecas">—</strong>
                 </div>
             </div>
+
+            <div class="acoes-selecao-arquivos">
+                <button
+                    id="selecionarTodos"
+                    type="button"
+                    class="botao-secundario botao-mini"
+                    disabled
+                >
+                    Selecionar todos
+                </button>
+
+                <button
+                    id="desmarcarTodos"
+                    type="button"
+                    class="botao-secundario botao-mini"
+                    disabled
+                >
+                    Desmarcar todos
+                </button>
+            </div>
+
+            <small class="ajuda-lista">
+                Desmarque um arquivo para retirá-lo das pranchas.
+                A organização é recalculada automaticamente.
+            </small>
 
             <div id="listaArquivos" class="lista-arquivos">Nenhum arquivo selecionado.</div>
 
@@ -157,6 +182,6 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script src="script.js?v=1"></script>
+<script src="script.js?v=3"></script>
 </body>
 </html>

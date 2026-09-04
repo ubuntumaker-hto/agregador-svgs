@@ -1,6 +1,6 @@
 // =====================================================
 // Agregador de SVGs - NuRIA
-// Versão 1
+// Versão 3
 //
 // Organiza SVGs em pranchas A4, A3 ou B5 preservando
 // as dimensões físicas originais de cada arquivo.
@@ -51,6 +51,8 @@ const quantidadeArquivos = document.getElementById("quantidadeArquivos");
 const areaTotalPecas = document.getElementById("areaTotalPecas");
 const listaArquivos = document.getElementById("listaArquivos");
 const exemploNomeArquivo = document.getElementById("exemploNomeArquivo");
+const selecionarTodos = document.getElementById("selecionarTodos");
+const desmarcarTodos = document.getElementById("desmarcarTodos");
 
 
 // =====================================================
@@ -400,6 +402,7 @@ function analisarSvg(texto, arquivo, indice) {
         area: larguraMm * alturaMm,
         medidaInferida,
         contemRaster,
+        incluido: true,
         svg: serializado
     };
 }
@@ -459,7 +462,7 @@ async function carregarArquivos(fileList) {
     leituraEmAndamento = false;
 
     atualizarListaArquivos();
-    gerarPranchas.disabled = itensSvg.length === 0;
+    atualizarEstadoSelecao();
 
     if (invalidos.length) {
         definirStatus("Arquivos com avisos", "erro");
@@ -475,14 +478,77 @@ async function carregarArquivos(fileList) {
 }
 
 
-function atualizarListaArquivos() {
-    quantidadeArquivos.textContent = itensSvg.length;
+function itensSelecionados() {
+    return itensSvg.filter(item => item.incluido !== false);
+}
 
-    const area = itensSvg.reduce((soma, item) => soma + item.area, 0);
-    areaTotalPecas.textContent = itensSvg.length ? `${area.toFixed(0)} mm²` : "—";
+
+function atualizarEstadoSelecao() {
+    const ativos = itensSelecionados();
+
+    gerarPranchas.disabled =
+        leituraEmAndamento ||
+        ativos.length === 0;
+
+    selecionarTodos.disabled =
+        itensSvg.length === 0 ||
+        itensSvg.every(item => item.incluido !== false);
+
+    desmarcarTodos.disabled =
+        itensSvg.length === 0 ||
+        ativos.length === 0;
+}
+
+
+function atualizarPranchasPorSelecao() {
+    atualizarListaArquivos();
+    atualizarEstadoSelecao();
+
+    const ativos = itensSelecionados();
+
+    if (!itensSvg.length) {
+        limparSaida();
+        definirMensagem("Nenhum arquivo SVG carregado.");
+        return;
+    }
+
+    if (!ativos.length) {
+        limparSaida();
+        definirStatus("Nenhum SVG selecionado");
+        definirMensagem(
+            "Nenhum arquivo está selecionado para inclusão nas pranchas.",
+            true
+        );
+        return;
+    }
+
+    // A seleção mudou: recalcula imediatamente todas
+    // as folhas, sem exigir novo clique em "Gerar pranchas".
+    gerar();
+}
+
+
+function atualizarListaArquivos() {
+    const ativos = itensSelecionados();
+
+    quantidadeArquivos.textContent =
+        itensSvg.length
+            ? `${ativos.length}/${itensSvg.length}`
+            : "0";
+
+    const area = ativos.reduce(
+        (soma, item) => soma + item.area,
+        0
+    );
+
+    areaTotalPecas.textContent =
+        ativos.length
+            ? `${area.toFixed(0)} mm²`
+            : "—";
 
     if (!itensSvg.length && !arquivosInvalidos.length) {
         listaArquivos.textContent = "Nenhum arquivo selecionado.";
+        atualizarEstadoSelecao();
         return;
     }
 
@@ -490,29 +556,61 @@ function atualizarListaArquivos() {
 
     for (const item of itensSvg) {
         const avisos = [];
-        if (item.medidaInferida) avisos.push("medida inferida");
-        if (item.contemRaster) avisos.push("contém imagem raster");
+
+        if (item.medidaInferida) {
+            avisos.push("medida inferida");
+        }
+
+        if (item.contemRaster) {
+            avisos.push("contém imagem raster");
+        }
+
+        const marcado =
+            item.incluido !== false
+                ? "checked"
+                : "";
+
+        const classeExcluido =
+            item.incluido !== false
+                ? ""
+                : " excluido";
 
         linhas.push(`
-            <div class="arquivo-item ${avisos.length ? "aviso" : ""}">
-                <strong title="${escaparHtml(item.caminho)}">${escaparHtml(item.nome)}</strong>
-                <span>${item.largura.toFixed(1)} × ${item.altura.toFixed(1)} mm${avisos.length ? ` · ${avisos.join(", ")}` : ""}</span>
-            </div>
+            <label class="arquivo-item ${avisos.length ? "aviso" : ""}${classeExcluido}">
+                <input
+                    type="checkbox"
+                    class="arquivo-incluir"
+                    data-item-id="${escaparHtml(item.id)}"
+                    ${marcado}
+                    aria-label="Incluir ${escaparHtml(item.nome)} na prancha"
+                >
+                <span class="arquivo-item-conteudo">
+                    <strong title="${escaparHtml(item.caminho)}">
+                        ${escaparHtml(item.nome)}
+                    </strong>
+                    <span>
+                        ${item.largura.toFixed(1)} × ${item.altura.toFixed(1)} mm
+                        ${avisos.length ? ` · ${avisos.join(", ")}` : ""}
+                    </span>
+                </span>
+            </label>
         `);
     }
 
     for (const item of arquivosInvalidos) {
         linhas.push(`
-            <div class="arquivo-item aviso">
-                <strong>${escaparHtml(item.nome)}</strong>
-                <span>ignorado: ${escaparHtml(item.erro)}</span>
+            <div class="arquivo-item arquivo-item-invalido aviso">
+                <span class="arquivo-item-conteudo">
+                    <strong>${escaparHtml(item.nome)}</strong>
+                    <span>ignorado: ${escaparHtml(item.erro)}</span>
+                </span>
             </div>
         `);
     }
 
     listaArquivos.innerHTML = linhas.join("");
+    atualizarEstadoSelecao();
 }
-
 
 function escaparHtml(texto) {
     return String(texto)
@@ -909,8 +1007,13 @@ function nomePrancha(formato, numero) {
 // =====================================================
 
 function gerar() {
-    if (!itensSvg.length) {
-        definirMensagem("Selecione pelo menos um arquivo SVG.", true);
+    const itensAtivos = itensSelecionados();
+
+    if (!itensAtivos.length) {
+        definirMensagem(
+            "Selecione pelo menos um arquivo SVG para incluir na prancha.",
+            true
+        );
         return;
     }
 
@@ -935,7 +1038,7 @@ function gerar() {
 
     try {
         const resultado = escolherMelhorOrientacao(
-            itensSvg,
+            itensAtivos,
             formato,
             orientacao,
             margem,
@@ -981,7 +1084,7 @@ function gerar() {
         resumoPranchas.textContent = `${pranchas.length} folha(s) · ${resultado.orientacao}`;
         definirStatus("Pranchas prontas", "ok");
         definirMensagem(
-            `${itensSvg.length} peça(s) distribuída(s) em ${pranchas.length} prancha(s) ${formato}.`
+            `${itensAtivos.length} peça(s) selecionada(s) distribuída(s) em ${pranchas.length} prancha(s) ${formato}.`
         );
     }
     catch (erro) {
@@ -1127,6 +1230,44 @@ async function baixarZip() {
 // EVENTOS
 // =====================================================
 
+listaArquivos.addEventListener("change", event => {
+    const checkbox = event.target.closest(".arquivo-incluir");
+
+    if (!checkbox) {
+        return;
+    }
+
+    const item = itensSvg.find(
+        candidato => candidato.id === checkbox.dataset.itemId
+    );
+
+    if (!item) {
+        return;
+    }
+
+    item.incluido = checkbox.checked;
+    atualizarPranchasPorSelecao();
+});
+
+
+selecionarTodos.addEventListener("click", () => {
+    for (const item of itensSvg) {
+        item.incluido = true;
+    }
+
+    atualizarPranchasPorSelecao();
+});
+
+
+desmarcarTodos.addEventListener("click", () => {
+    for (const item of itensSvg) {
+        item.incluido = false;
+    }
+
+    atualizarPranchasPorSelecao();
+});
+
+
 inputPasta.addEventListener("change", event => carregarArquivos(event.target.files));
 inputArquivos.addEventListener("change", event => carregarArquivos(event.target.files));
 
@@ -1182,6 +1323,8 @@ espacamentoPecas.addEventListener("input", () => {
 function iniciar() {
     exemploNomeArquivo.textContent = `prancha_${formatoFolha.value}_corte_1.svg`;
     limparSaida();
+    atualizarListaArquivos();
+    atualizarEstadoSelecao();
     definirStatus("Pronto", "ok");
 }
 
