@@ -1,20 +1,29 @@
 // =====================================================
 // Agregador de SVGs - NuRIA
-// Versão 4.0 - compatibilidade K40 Whisperer / Inkscape
+// Versão 4.1 - formatos adicionais e padrões de uso
 //
-// Correção principal da v4:
+// Base v4:
 // - NÃO incorpora um <svg> dentro de outro <svg>.
 // - Cada arquivo é achatado em grupos <g> comuns.
 // - O viewBox original é convertido para uma matriz de transformação.
 // - As cores de stroke (vermelho/azul) são preservadas explicitamente.
 // - Cada peça recebe ID e rótulo próprios no Inkscape.
+//
+// Novidades v4.1:
+// - versão visível discretamente no rodapé;
+// - padrão B5 + paisagem + rotação permitida;
+// - formatos A2, A3, A4, A5 e B5.
 // =====================================================
 
-const VERSAO_APLICACAO = "4.0";
+const VERSAO_APLICACAO = "4.1";
 
 const FORMATOS_FOLHA = {
-    A4: { largura: 210, altura: 297 },
+    // Dimensões-base em retrato (mm). A orientação paisagem troca os eixos.
+    // A2 e A5 seguem os tamanhos comerciais solicitados para chapas de corte a laser.
+    A2: { largura: 420, altura: 600 },
     A3: { largura: 297, altura: 420 },
+    A4: { largura: 210, altura: 297 },
+    A5: { largura: 150, altura: 210 },
     B5: { largura: 176, altura: 250 }
 };
 
@@ -47,6 +56,7 @@ const listaArquivos = document.getElementById("listaArquivos");
 const exemploNomeArquivo = document.getElementById("exemploNomeArquivo");
 const selecionarTodos = document.getElementById("selecionarTodos");
 const desmarcarTodos = document.getElementById("desmarcarTodos");
+const versaoAplicacao = document.getElementById("versaoAplicacao");
 
 // =====================================================
 // ESTADO
@@ -1072,7 +1082,7 @@ function gerar() {
         baixarTodas.disabled = false;
 
         resumoPranchas.textContent = `${pranchas.length} folha(s) · ${resultado.orientacao}`;
-        definirStatus(`Pranchas prontas · v${VERSAO_APLICACAO}`, "ok");
+        definirStatus("Pranchas prontas", "ok");
         definirMensagem(
             `${itensAtivos.length} peça(s) distribuída(s) em ${pranchas.length} prancha(s) ${formato}. SVG final achatado para K40 Whisperer.`
         );
@@ -1285,10 +1295,16 @@ espacamentoPecas.addEventListener("input", () => {
 
 function iniciar() {
     exemploNomeArquivo.textContent = `prancha_${formatoFolha.value}_corte_1.svg`;
+
+    if (versaoAplicacao) {
+        versaoAplicacao.textContent = `v${VERSAO_APLICACAO}`;
+        versaoAplicacao.title = `Agregador de SVGs - versão ${VERSAO_APLICACAO}`;
+    }
+
     limparSaida();
     atualizarListaArquivos();
     atualizarEstadoSelecao();
-    definirStatus(`Pronto · v${VERSAO_APLICACAO}`, "ok");
+    definirStatus("Pronto", "ok");
 }
 
 iniciar();

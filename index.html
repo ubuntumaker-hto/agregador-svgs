@@ -4,8 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Agregador de SVGs - NuRIA</title>
-    <meta name="description" content="Organize automaticamente vários arquivos SVG em pranchas A4, A3 ou B5, preservando as dimensões originais.">
-    <link rel="stylesheet" href="style.css?v=3">
+    <meta name="description" content="Organize automaticamente vários arquivos SVG em pranchas A2, A3, A4, A5 ou B5, preservando as dimensões originais.">
+    <link rel="stylesheet" href="style.css?v=4.1">
+    <style>
+        .versao-aplicacao {
+            margin-left: 0.45rem;
+            font-size: 0.72rem;
+            font-weight: 500;
+            opacity: 0.55;
+            white-space: nowrap;
+        }
+    </style>
 </head>
 <body>
 <main class="container">
@@ -101,18 +110,20 @@
             <div class="grupo-controle">
                 <label for="formatoFolha">Formato da folha</label>
                 <select id="formatoFolha">
-                    <option value="A4" selected>A4 — 210 × 297 mm</option>
-                    <option value="A3">A3 — 297 × 420 mm</option>
-                    <option value="B5">B5 (ISO) — 176 × 250 mm</option>
+                    <option value="A2">A2 — 600 × 420 mm</option>
+                    <option value="A3">A3 — 420 × 297 mm</option>
+                    <option value="A4">A4 — 297 × 210 mm (≈ 30 × 21 cm)</option>
+                    <option value="A5">A5 — 210 × 150 mm</option>
+                    <option value="B5" selected>B5 — 250 × 176 mm</option>
                 </select>
             </div>
 
             <div class="grupo-controle">
                 <label for="orientacaoFolha">Orientação</label>
                 <select id="orientacaoFolha">
-                    <option value="auto" selected>Automática</option>
+                    <option value="auto">Automática</option>
                     <option value="retrato">Retrato</option>
-                    <option value="paisagem">Paisagem</option>
+                    <option value="paisagem" selected>Paisagem</option>
                 </select>
                 <small>No modo automático o sistema testa retrato e paisagem e escolhe a opção que utiliza menos folhas.</small>
             </div>
@@ -161,17 +172,17 @@
 
             <div class="padrao-nome">
                 <span>Nome dos arquivos</span>
-                <code id="exemploNomeArquivo">prancha_A4_corte_1.svg</code>
+                <code id="exemploNomeArquivo">prancha_B5_corte_1.svg</code>
             </div>
 
             <button id="gerarPranchas" class="botao-gerar" disabled>Gerar pranchas</button>
         </section>
     </div>
 
-    <footer class="rodape">NuRIA — Núcleo de Pesquisas em Robótica e IA</footer>
+    <footer class="rodape">NuRIA — Núcleo de Pesquisas em Robótica e IA <span id="versaoAplicacao" class="versao-aplicacao" aria-label="Versão do aplicativo"></span></footer>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script src="script.js?v=4"></script>
+<script src="script.js?v=4.1"></script>
 </body>
 </html>
