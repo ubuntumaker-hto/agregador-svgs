@@ -1,28 +1,22 @@
 // =====================================================
 // Agregador de SVGs - NuRIA
-// Versão 3
+// Versão 4.0 - compatibilidade K40 Whisperer / Inkscape
 //
-// Organiza SVGs em pranchas A4, A3 ou B5 preservando
-// as dimensões físicas originais de cada arquivo.
-//
-// Estratégia de aproveitamento:
-// - ordenação por área/tamanho;
-// - algoritmo MaxRects (Best Short Side Fit);
-// - rotação opcional de 90°;
-// - criação automática de várias folhas.
+// Correção principal da v4:
+// - NÃO incorpora um <svg> dentro de outro <svg>.
+// - Cada arquivo é achatado em grupos <g> comuns.
+// - O viewBox original é convertido para uma matriz de transformação.
+// - As cores de stroke (vermelho/azul) são preservadas explicitamente.
+// - Cada peça recebe ID e rótulo próprios no Inkscape.
 // =====================================================
 
-
-// =====================================================
-// FORMATOS DE FOLHA
-// =====================================================
+const VERSAO_APLICACAO = "4.0";
 
 const FORMATOS_FOLHA = {
     A4: { largura: 210, altura: 297 },
     A3: { largura: 297, altura: 420 },
     B5: { largura: 176, altura: 250 }
 };
-
 
 // =====================================================
 // DOM
@@ -54,7 +48,6 @@ const exemploNomeArquivo = document.getElementById("exemploNomeArquivo");
 const selecionarTodos = document.getElementById("selecionarTodos");
 const desmarcarTodos = document.getElementById("desmarcarTodos");
 
-
 // =====================================================
 // ESTADO
 // =====================================================
@@ -64,7 +57,6 @@ let arquivosInvalidos = [];
 let pranchas = [];
 let indicePrancha = 0;
 let leituraEmAndamento = false;
-
 
 // =====================================================
 // STATUS / MENSAGENS
@@ -76,12 +68,10 @@ function definirStatus(texto, tipo = "ok") {
     if (tipo) statusAplicacao.classList.add(tipo);
 }
 
-
 function definirMensagem(texto, erro = false) {
     mensagem.textContent = texto;
     mensagem.style.color = erro ? "#a22" : "#666";
 }
-
 
 function limparSaida() {
     pranchas = [];
@@ -106,13 +96,11 @@ function limparSaida() {
     `;
 }
 
-
 // =====================================================
 // UNIDADES SVG
 // =====================================================
 
 const MM_POR_PX = 25.4 / 96;
-
 
 function parseNumeroComUnidade(valor) {
     if (valor === null || valor === undefined) return null;
@@ -132,7 +120,6 @@ function parseNumeroComUnidade(valor) {
     };
 }
 
-
 function comprimentoParaMm(valor) {
     const parsed = parseNumeroComUnidade(valor);
     if (!parsed) return null;
@@ -150,7 +137,6 @@ function comprimentoParaMm(valor) {
     }
 }
 
-
 function comprimentoParaPx(valor) {
     const parsed = parseNumeroComUnidade(valor);
     if (!parsed) return null;
@@ -167,7 +153,6 @@ function comprimentoParaPx(valor) {
         default: return null;
     }
 }
-
 
 function parseViewBox(svg) {
     const texto = svg.getAttribute("viewBox");
@@ -192,9 +177,8 @@ function parseViewBox(svg) {
     };
 }
 
-
 // =====================================================
-// SANITIZAÇÃO E PREFIXO DE IDs
+// SANITIZAÇÃO / IDs / CORES
 // =====================================================
 
 function sanitizarDocumentoSvg(doc) {
@@ -221,18 +205,20 @@ function sanitizarDocumentoSvg(doc) {
     });
 }
 
-
 function escaparRegex(texto) {
     return texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-
 function prefixarIds(root, prefixo) {
     const mapa = new Map();
+    const elementos = [];
 
-    root.querySelectorAll("[id]").forEach(el => {
+    if (root.id) elementos.push(root);
+    root.querySelectorAll("[id]").forEach(el => elementos.push(el));
+
+    elementos.forEach(el => {
         const antigo = el.id;
-        if (!antigo) return;
+        if (!antigo || mapa.has(antigo)) return;
 
         const novo = `${prefixo}${antigo}`;
         mapa.set(antigo, novo);
@@ -273,8 +259,6 @@ function prefixarIds(root, prefixo) {
 
         for (const [antigo, novo] of mapa.entries()) {
             css = css.split(`url(#${antigo})`).join(`url(#${novo})`);
-
-            // Seletores por ID em CSS interno.
             const re = new RegExp(`#${escaparRegex(antigo)}(?![A-Za-z0-9_-])`, "g");
             css = css.replace(re, `#${novo}`);
         }
@@ -283,6 +267,101 @@ function prefixarIds(root, prefixo) {
     });
 }
 
+function corCanonica(valor) {
+    if (valor === null || valor === undefined) return valor;
+
+    const v = String(valor).trim();
+    const low = v.toLowerCase();
+
+    if (low === "red") return "#FF0000";
+    if (low === "blue") return "#0000FF";
+    if (low === "black") return "#000000";
+    if (low === "white") return "#FFFFFF";
+
+    if (/^#f00$/i.test(v)) return "#FF0000";
+    if (/^#00f$/i.test(v)) return "#0000FF";
+    if (/^#000$/i.test(v)) return "#000000";
+    if (/^#fff$/i.test(v)) return "#FFFFFF";
+
+    const hex = v.match(/^#([0-9a-f]{6})$/i);
+    if (hex) return `#${hex[1].toUpperCase()}`;
+
+    const rgb = low.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/);
+    if (rgb) {
+        const nums = rgb.slice(1).map(n => Math.max(0, Math.min(255, Number(n))));
+        return `#${nums.map(n => n.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+    }
+
+    return v;
+}
+
+function normalizarCores(root) {
+    const alvos = [root, ...root.querySelectorAll("*")];
+
+    for (const el of alvos) {
+        for (const prop of ["stroke", "fill", "color"]) {
+            if (el.hasAttribute(prop)) {
+                el.setAttribute(prop, corCanonica(el.getAttribute(prop)));
+            }
+        }
+
+        if (el.hasAttribute("style")) {
+            const estilo = el.getAttribute("style");
+            const declaracoes = estilo.split(";").map(parte => {
+                const pos = parte.indexOf(":");
+                if (pos < 0) return parte;
+
+                const nome = parte.slice(0, pos).trim();
+                let valor = parte.slice(pos + 1).trim();
+
+                if (["stroke", "fill", "color"].includes(nome.toLowerCase())) {
+                    valor = corCanonica(valor);
+                }
+
+                return `${nome}:${valor}`;
+            });
+
+            el.setAttribute("style", declaracoes.join(";"));
+        }
+    }
+}
+
+const ATRIBUTOS_RAIZ_HERDAVEIS = [
+    "fill",
+    "fill-opacity",
+    "fill-rule",
+    "stroke",
+    "stroke-opacity",
+    "stroke-width",
+    "stroke-linecap",
+    "stroke-linejoin",
+    "stroke-miterlimit",
+    "stroke-dasharray",
+    "stroke-dashoffset",
+    "opacity",
+    "color",
+    "font-family",
+    "font-size",
+    "font-weight",
+    "text-anchor",
+    "dominant-baseline",
+    "style"
+];
+
+function atributosHerdaveisDaRaiz(svg) {
+    const attrs = {};
+    for (const nome of ATRIBUTOS_RAIZ_HERDAVEIS) {
+        if (svg.hasAttribute(nome)) attrs[nome] = svg.getAttribute(nome);
+    }
+    return attrs;
+}
+
+function serializarFilhosSvg(svg) {
+    const serializer = new XMLSerializer();
+    return Array.from(svg.childNodes)
+        .map(no => serializer.serializeToString(no))
+        .join("\n");
+}
 
 // =====================================================
 // LEITURA DE UM SVG
@@ -305,7 +384,6 @@ function analisarSvg(texto, arquivo, indice) {
     sanitizarDocumentoSvg(doc);
 
     let viewBox = parseViewBox(svg);
-
     const widthAttr = svg.getAttribute("width");
     const heightAttr = svg.getAttribute("height");
 
@@ -313,7 +391,6 @@ function analisarSvg(texto, arquivo, indice) {
     let alturaMm = comprimentoParaMm(heightAttr);
     let medidaInferida = false;
 
-    // Se não houver viewBox, tenta criá-lo a partir das dimensões físicas.
     if (!viewBox) {
         const larguraPx = comprimentoParaPx(widthAttr);
         const alturaPx = comprimentoParaPx(heightAttr);
@@ -325,8 +402,6 @@ function analisarSvg(texto, arquivo, indice) {
                 largura: larguraPx,
                 altura: alturaPx
             };
-
-            svg.setAttribute("viewBox", `0 0 ${larguraPx} ${alturaPx}`);
         }
     }
 
@@ -346,9 +421,6 @@ function analisarSvg(texto, arquivo, indice) {
         medidaInferida = true;
     }
 
-    // Fallback para arquivos sem tamanho físico explícito.
-    // Como os geradores NuRIA usam coordenadas em mm no viewBox,
-    // essa interpretação é adequada para esses arquivos.
     if (!larguraMm || !alturaMm) {
         larguraMm = viewBox.largura;
         alturaMm = viewBox.altura;
@@ -366,32 +438,13 @@ function analisarSvg(texto, arquivo, indice) {
 
     const contemRaster = Boolean(svg.querySelector("image"));
 
+    // IMPORTANTE: prefixa os IDs antes de retirar o conteúdo da raiz.
     prefixarIds(svg, `svg${indice}_`);
+    normalizarCores(svg);
 
-    svg.removeAttribute("x");
-    svg.removeAttribute("y");
-    svg.setAttribute("x", "0");
-    svg.setAttribute("y", "0");
-
-    // Evita que CSS inline de dimensão do arquivo original
-    // sobreponha as dimensões físicas normalizadas abaixo.
-    if (svg.style) {
-        svg.style.removeProperty("width");
-        svg.style.removeProperty("height");
-        svg.style.removeProperty("max-width");
-        svg.style.removeProperty("max-height");
-    }
-
-    // Em uma prancha cujo viewBox está em milímetros, valores unitless
-    // de width/height correspondem diretamente às dimensões em mm.
-    svg.setAttribute("width", String(larguraMm));
-    svg.setAttribute("height", String(alturaMm));
-
-    if (!svg.getAttribute("preserveAspectRatio")) {
-        svg.setAttribute("preserveAspectRatio", "xMidYMid meet");
-    }
-
-    const serializado = new XMLSerializer().serializeToString(svg);
+    const atributosRaiz = atributosHerdaveisDaRaiz(svg);
+    const transformRaiz = svg.getAttribute("transform") || "";
+    const conteudo = serializarFilhosSvg(svg);
 
     return {
         id: `item_${indice}`,
@@ -400,13 +453,15 @@ function analisarSvg(texto, arquivo, indice) {
         largura: larguraMm,
         altura: alturaMm,
         area: larguraMm * alturaMm,
+        viewBox,
+        atributosRaiz,
+        transformRaiz,
+        conteudo,
         medidaInferida,
         contemRaster,
-        incluido: true,
-        svg: serializado
+        incluido: true
     };
 }
-
 
 // =====================================================
 // SELEÇÃO DE ARQUIVOS
@@ -448,10 +503,7 @@ async function carregarArquivos(fileList) {
             validos.push(analisarSvg(texto, arquivo, i + 1));
         }
         catch (erro) {
-            invalidos.push({
-                nome: arquivo.name,
-                erro: erro.message
-            });
+            invalidos.push({ nome: arquivo.name, erro: erro.message });
         }
 
         definirStatus(`Lendo ${i + 1}/${svgs.length}`);
@@ -477,28 +529,17 @@ async function carregarArquivos(fileList) {
     }
 }
 
-
 function itensSelecionados() {
     return itensSvg.filter(item => item.incluido !== false);
 }
 
-
 function atualizarEstadoSelecao() {
     const ativos = itensSelecionados();
 
-    gerarPranchas.disabled =
-        leituraEmAndamento ||
-        ativos.length === 0;
-
-    selecionarTodos.disabled =
-        itensSvg.length === 0 ||
-        itensSvg.every(item => item.incluido !== false);
-
-    desmarcarTodos.disabled =
-        itensSvg.length === 0 ||
-        ativos.length === 0;
+    gerarPranchas.disabled = leituraEmAndamento || ativos.length === 0;
+    selecionarTodos.disabled = itensSvg.length === 0 || itensSvg.every(item => item.incluido !== false);
+    desmarcarTodos.disabled = itensSvg.length === 0 || ativos.length === 0;
 }
-
 
 function atualizarPranchasPorSelecao() {
     atualizarListaArquivos();
@@ -515,36 +556,20 @@ function atualizarPranchasPorSelecao() {
     if (!ativos.length) {
         limparSaida();
         definirStatus("Nenhum SVG selecionado");
-        definirMensagem(
-            "Nenhum arquivo está selecionado para inclusão nas pranchas.",
-            true
-        );
+        definirMensagem("Nenhum arquivo está selecionado para inclusão nas pranchas.", true);
         return;
     }
 
-    // A seleção mudou: recalcula imediatamente todas
-    // as folhas, sem exigir novo clique em "Gerar pranchas".
     gerar();
 }
-
 
 function atualizarListaArquivos() {
     const ativos = itensSelecionados();
 
-    quantidadeArquivos.textContent =
-        itensSvg.length
-            ? `${ativos.length}/${itensSvg.length}`
-            : "0";
+    quantidadeArquivos.textContent = itensSvg.length ? `${ativos.length}/${itensSvg.length}` : "0";
 
-    const area = ativos.reduce(
-        (soma, item) => soma + item.area,
-        0
-    );
-
-    areaTotalPecas.textContent =
-        ativos.length
-            ? `${area.toFixed(0)} mm²`
-            : "—";
+    const area = ativos.reduce((soma, item) => soma + item.area, 0);
+    areaTotalPecas.textContent = ativos.length ? `${area.toFixed(0)} mm²` : "—";
 
     if (!itensSvg.length && !arquivosInvalidos.length) {
         listaArquivos.textContent = "Nenhum arquivo selecionado.";
@@ -556,24 +581,11 @@ function atualizarListaArquivos() {
 
     for (const item of itensSvg) {
         const avisos = [];
+        if (item.medidaInferida) avisos.push("medida inferida");
+        if (item.contemRaster) avisos.push("contém imagem raster");
 
-        if (item.medidaInferida) {
-            avisos.push("medida inferida");
-        }
-
-        if (item.contemRaster) {
-            avisos.push("contém imagem raster");
-        }
-
-        const marcado =
-            item.incluido !== false
-                ? "checked"
-                : "";
-
-        const classeExcluido =
-            item.incluido !== false
-                ? ""
-                : " excluido";
+        const marcado = item.incluido !== false ? "checked" : "";
+        const classeExcluido = item.incluido !== false ? "" : " excluido";
 
         linhas.push(`
             <label class="arquivo-item ${avisos.length ? "aviso" : ""}${classeExcluido}">
@@ -585,9 +597,7 @@ function atualizarListaArquivos() {
                     aria-label="Incluir ${escaparHtml(item.nome)} na prancha"
                 >
                 <span class="arquivo-item-conteudo">
-                    <strong title="${escaparHtml(item.caminho)}">
-                        ${escaparHtml(item.nome)}
-                    </strong>
+                    <strong title="${escaparHtml(item.caminho)}">${escaparHtml(item.nome)}</strong>
                     <span>
                         ${item.largura.toFixed(1)} × ${item.altura.toFixed(1)} mm
                         ${avisos.length ? ` · ${avisos.join(", ")}` : ""}
@@ -621,6 +631,9 @@ function escaparHtml(texto) {
         .replace(/'/g, "&#039;");
 }
 
+function escaparXmlAttr(texto) {
+    return escaparHtml(texto).replace(/`/g, "&#096;");
+}
 
 // =====================================================
 // MAXRECTS
@@ -695,12 +708,7 @@ class MaxRectsBin {
             }
 
             if (usado.x > livre.x) {
-                novos.push({
-                    x: livre.x,
-                    y: livre.y,
-                    w: usado.x - livre.x,
-                    h: livre.h
-                });
+                novos.push({ x: livre.x, y: livre.y, w: usado.x - livre.x, h: livre.h });
             }
 
             if (usado.x + usado.w < livre.x + livre.w) {
@@ -713,12 +721,7 @@ class MaxRectsBin {
             }
 
             if (usado.y > livre.y) {
-                novos.push({
-                    x: livre.x,
-                    y: livre.y,
-                    w: livre.w,
-                    h: usado.y - livre.y
-                });
+                novos.push({ x: livre.x, y: livre.y, w: livre.w, h: usado.y - livre.y });
             }
 
             if (usado.y + usado.h < livre.y + livre.h) {
@@ -755,13 +758,11 @@ class MaxRectsBin {
     }
 }
 
-
 function compararScore(a, b) {
     if (a.shortSide !== b.shortSide) return a.shortSide - b.shortSide;
     if (a.longSide !== b.longSide) return a.longSide - b.longSide;
     return a.areaFit - b.areaFit;
 }
-
 
 function intersecta(a, b) {
     return !(
@@ -772,7 +773,6 @@ function intersecta(a, b) {
     );
 }
 
-
 function contidoEm(a, b) {
     return (
         a.x >= b.x - 1e-9 &&
@@ -782,9 +782,8 @@ function contidoEm(a, b) {
     );
 }
 
-
 // =====================================================
-// EMPACOTAMENTO EM VÁRIAS FOLHAS
+// EMPACOTAMENTO
 // =====================================================
 
 function ordenarItensParaPacking(itens) {
@@ -797,7 +796,6 @@ function ordenarItensParaPacking(itens) {
         return a.nome.localeCompare(b.nome, "pt-BR");
     });
 }
-
 
 function empacotar(itens, paginaW, paginaH, margem, gap, rotacao) {
     const areaW = paginaW - 2 * margem;
@@ -822,8 +820,6 @@ function empacotar(itens, paginaW, paginaH, margem, gap, rotacao) {
     const paginas = [];
     let pendentes = restantes;
 
-    // Truque: bin = área útil + gap e cada retângulo = peça + gap.
-    // Assim o espaço entre peças é preservado sem desperdiçar gap na borda final.
     const binW = areaW + gap;
     const binH = areaH + gap;
 
@@ -851,7 +847,6 @@ function empacotar(itens, paginaW, paginaH, margem, gap, rotacao) {
         }
 
         if (!colocados.length) {
-            // Segurança contra loop infinito.
             oversize.push(...naoColocados);
             break;
         }
@@ -865,69 +860,28 @@ function empacotar(itens, paginaW, paginaH, margem, gap, rotacao) {
         pagina.reduce((soma, p) => soma + p.item.area, 0) / areaUtil
     );
 
-    return {
-        paginas,
-        oversize,
-        paginaW,
-        paginaH,
-        areaW,
-        areaH,
-        ocupacoes
-    };
+    return { paginas, oversize, paginaW, paginaH, areaW, areaH, ocupacoes };
 }
-
 
 function escolherMelhorOrientacao(itens, formato, orientacao, margem, gap, rotacao) {
     const base = FORMATOS_FOLHA[formato];
 
-    const retrato = () => empacotar(
-        itens,
-        base.largura,
-        base.altura,
-        margem,
-        gap,
-        rotacao
-    );
+    const retrato = () => empacotar(itens, base.largura, base.altura, margem, gap, rotacao);
+    const paisagem = () => empacotar(itens, base.altura, base.largura, margem, gap, rotacao);
 
-    const paisagem = () => empacotar(
-        itens,
-        base.altura,
-        base.largura,
-        margem,
-        gap,
-        rotacao
-    );
-
-    if (orientacao === "retrato") {
-        return { ...retrato(), orientacao: "Retrato" };
-    }
-
-    if (orientacao === "paisagem") {
-        return { ...paisagem(), orientacao: "Paisagem" };
-    }
+    if (orientacao === "retrato") return { ...retrato(), orientacao: "Retrato" };
+    if (orientacao === "paisagem") return { ...paisagem(), orientacao: "Paisagem" };
 
     const r = retrato();
     const p = paisagem();
 
-    const scoreR = [
-        r.oversize.length,
-        r.paginas.length,
-        -(r.ocupacoes[0] || 0)
-    ];
+    const scoreR = [r.oversize.length, r.paginas.length, -(r.ocupacoes[0] || 0)];
+    const scoreP = [p.oversize.length, p.paginas.length, -(p.ocupacoes[0] || 0)];
 
-    const scoreP = [
-        p.oversize.length,
-        p.paginas.length,
-        -(p.ocupacoes[0] || 0)
-    ];
-
-    const cmp = compararVetores(scoreR, scoreP);
-
-    return cmp <= 0
+    return compararVetores(scoreR, scoreP) <= 0
         ? { ...r, orientacao: "Retrato" }
         : { ...p, orientacao: "Paisagem" };
 }
-
 
 function compararVetores(a, b) {
     for (let i = 0; i < Math.max(a.length, b.length); i++) {
@@ -939,38 +893,64 @@ function compararVetores(a, b) {
     return 0;
 }
 
-
 // =====================================================
-// GERAÇÃO DO SVG CONSOLIDADO
+// SVG FINAL - FLATTEN / K40
 // =====================================================
 
-function markupItemPosicionado(posicao) {
+function atributosParaMarkup(attrs) {
+    return Object.entries(attrs || {})
+        .map(([nome, valor]) => `${nome}="${escaparXmlAttr(valor)}"`)
+        .join(" ");
+}
+
+function idSeguroPeca(indice) {
+    return `peca_${String(indice + 1).padStart(3, "0")}`;
+}
+
+function markupItemPosicionado(posicao, indice) {
     const item = posicao.item;
+    const vb = item.viewBox;
 
-    if (!posicao.rotacionado) {
-        return `
-    <!-- ${escaparComentario(item.nome)} -->
-    <g transform="translate(${fmt(posicao.x)} ${fmt(posicao.y)})">
-        ${item.svg}
-    </g>`;
-    }
+    const sx = item.largura / vb.largura;
+    const sy = item.altura / vb.altura;
+    const tx = -vb.x * sx;
+    const ty = -vb.y * sy;
 
-    // Rotação de 90° no sentido horário. O translate inicial
-    // desloca o item para que seu bounding box permaneça positivo.
+    const transformNormalizacao = `matrix(${fmt(sx)} 0 0 ${fmt(sy)} ${fmt(tx)} ${fmt(ty)})`;
+    const transformPosicao = !posicao.rotacionado
+        ? `translate(${fmt(posicao.x)} ${fmt(posicao.y)})`
+        : `translate(${fmt(posicao.x + item.altura)} ${fmt(posicao.y)}) rotate(90)`;
+
+    const attrsRaiz = atributosParaMarkup(item.atributosRaiz);
+    const attrsRaizComEspaco = attrsRaiz ? ` ${attrsRaiz}` : "";
+
+    // Um único <g> por peça. Isso é intencional: evita os grupos artificiais
+    // g1/g2/... e faz a seleção no painel Objects do Inkscape corresponder
+    // exatamente ao desenho daquela peça.
+    const transformCompleto = [
+        transformPosicao,
+        transformNormalizacao,
+        item.transformRaiz || ""
+    ].filter(Boolean).join(" ");
+
     return `
-    <!-- ${escaparComentario(item.nome)} | rotacionado 90 graus -->
-    <g transform="translate(${fmt(posicao.x + item.altura)} ${fmt(posicao.y)}) rotate(90)">
-        ${item.svg}
+    <!-- ${escaparComentario(item.nome)}${posicao.rotacionado ? " | rotacionado 90 graus" : ""} -->
+    <g id="${idSeguroPeca(indice)}"
+       inkscape:label="${escaparXmlAttr(item.nome)}"
+       data-arquivo="${escaparXmlAttr(item.nome)}"
+       transform="${escaparXmlAttr(transformCompleto)}"${attrsRaizComEspaco}>
+${item.conteudo}
     </g>`;
 }
 
-
 function criarSvgPrancha(pagina, paginaW, paginaH, formato, numero) {
-    const conteudo = pagina.map(markupItemPosicionado).join("\n");
+    const conteudo = pagina.map((posicao, indice) => markupItemPosicionado(posicao, indice)).join("\n");
 
-    return `<svg
+    const svg = `<svg
     xmlns="http://www.w3.org/2000/svg"
     xmlns:xlink="http://www.w3.org/1999/xlink"
+    xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+    version="1.1"
     viewBox="0 0 ${fmt(paginaW)} ${fmt(paginaH)}"
     width="${fmt(paginaW)}mm"
     height="${fmt(paginaH)}mm"
@@ -978,29 +958,42 @@ function criarSvgPrancha(pagina, paginaW, paginaH, formato, numero) {
     shape-rendering="geometricPrecision"
 >
     <title>Prancha ${formato} para corte - ${numero}</title>
-    <desc>Gerada pelo Agregador de SVGs - NuRIA. As dimensões originais das peças foram preservadas.</desc>
+    <desc>Gerada pelo Agregador de SVGs - NuRIA v${VERSAO_APLICACAO}. Compatível com K40 Whisperer: sem SVGs aninhados.</desc>
 ${conteudo}
 </svg>`;
+
+    validarEstruturaK40(svg);
+    return svg;
 }
 
+function validarEstruturaK40(svgTexto) {
+    const doc = new DOMParser().parseFromString(svgTexto, "image/svg+xml");
+    if (doc.querySelector("parsererror")) {
+        throw new Error("Falha interna: SVG final inválido.");
+    }
+
+    // Só pode existir o <svg> raiz. SVGs aninhados fazem o K40 Whisperer
+    // ignorar o conteúdo vetorial interno.
+    const todosSvg = doc.querySelectorAll("svg");
+    if (todosSvg.length !== 1) {
+        throw new Error("Falha interna: foi detectado SVG aninhado no arquivo final.");
+    }
+}
 
 function escaparComentario(texto) {
     return String(texto).replace(/--/g, "—");
 }
 
-
 function fmt(numero) {
-    const arredondado = Math.round(numero * 10000) / 10000;
+    const arredondado = Math.round(numero * 1000000) / 1000000;
     return Number.isInteger(arredondado)
         ? String(arredondado)
         : String(arredondado).replace(/0+$/, "").replace(/\.$/, "");
 }
 
-
 function nomePrancha(formato, numero) {
     return `prancha_${formato}_corte_${numero}.svg`;
 }
-
 
 // =====================================================
 // GERAR PRANCHAS
@@ -1010,10 +1003,7 @@ function gerar() {
     const itensAtivos = itensSelecionados();
 
     if (!itensAtivos.length) {
-        definirMensagem(
-            "Selecione pelo menos um arquivo SVG para incluir na prancha.",
-            true
-        );
+        definirMensagem("Selecione pelo menos um arquivo SVG para incluir na prancha.", true);
         return;
     }
 
@@ -1082,9 +1072,9 @@ function gerar() {
         baixarTodas.disabled = false;
 
         resumoPranchas.textContent = `${pranchas.length} folha(s) · ${resultado.orientacao}`;
-        definirStatus("Pranchas prontas", "ok");
+        definirStatus(`Pranchas prontas · v${VERSAO_APLICACAO}`, "ok");
         definirMensagem(
-            `${itensAtivos.length} peça(s) selecionada(s) distribuída(s) em ${pranchas.length} prancha(s) ${formato}.`
+            `${itensAtivos.length} peça(s) distribuída(s) em ${pranchas.length} prancha(s) ${formato}. SVG final achatado para K40 Whisperer.`
         );
     }
     catch (erro) {
@@ -1094,7 +1084,6 @@ function gerar() {
         definirMensagem(`Erro: ${erro.message}`, true);
     }
 }
-
 
 // =====================================================
 // PREVIEW
@@ -1106,7 +1095,6 @@ function atualizarPreview() {
     const prancha = pranchas[indicePrancha];
 
     indicadorPrancha.textContent = `Prancha ${indicePrancha + 1} de ${pranchas.length}`;
-
     pranchaAnterior.disabled = indicePrancha === 0;
     proximaPrancha.disabled = indicePrancha === pranchas.length - 1;
 
@@ -1125,13 +1113,11 @@ function atualizarPreview() {
     if (exibirNomes.checked) {
         for (const pos of prancha.itens) {
             const rotW = pos.rotacionado ? pos.item.altura : pos.item.largura;
-            const rotH = pos.rotacionado ? pos.item.largura : pos.item.altura;
 
             const label = document.createElement("div");
             label.className = "rotulo-preview";
             label.textContent = pos.item.nome;
             label.title = pos.item.nome;
-
             label.style.left = `${pos.x * escala + 2}px`;
             label.style.top = `${pos.y * escala + 2}px`;
             label.style.maxWidth = `${Math.max(35, rotW * escala - 4)}px`;
@@ -1151,7 +1137,6 @@ function atualizarPreview() {
     `;
 }
 
-
 // =====================================================
 // DOWNLOAD
 // =====================================================
@@ -1159,7 +1144,6 @@ function atualizarPreview() {
 function conteudoSvgComCabecalho(svg) {
     return `<?xml version="1.0" encoding="UTF-8"?>\n${svg}`;
 }
-
 
 function baixarTexto(nome, conteudo, tipo = "image/svg+xml;charset=utf-8") {
     const blob = new Blob([conteudo], { type: tipo });
@@ -1175,14 +1159,12 @@ function baixarTexto(nome, conteudo, tipo = "image/svg+xml;charset=utf-8") {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-
 function baixarAtual() {
     if (!pranchas.length) return;
 
     const prancha = pranchas[indicePrancha];
     baixarTexto(prancha.nome, conteudoSvgComCabecalho(prancha.svg));
 }
-
 
 async function baixarZip() {
     if (!pranchas.length) return;
@@ -1225,48 +1207,30 @@ async function baixarZip() {
     }
 }
 
-
 // =====================================================
 // EVENTOS
 // =====================================================
 
 listaArquivos.addEventListener("change", event => {
     const checkbox = event.target.closest(".arquivo-incluir");
+    if (!checkbox) return;
 
-    if (!checkbox) {
-        return;
-    }
-
-    const item = itensSvg.find(
-        candidato => candidato.id === checkbox.dataset.itemId
-    );
-
-    if (!item) {
-        return;
-    }
+    const item = itensSvg.find(candidato => candidato.id === checkbox.dataset.itemId);
+    if (!item) return;
 
     item.incluido = checkbox.checked;
     atualizarPranchasPorSelecao();
 });
 
-
 selecionarTodos.addEventListener("click", () => {
-    for (const item of itensSvg) {
-        item.incluido = true;
-    }
-
+    for (const item of itensSvg) item.incluido = true;
     atualizarPranchasPorSelecao();
 });
-
 
 desmarcarTodos.addEventListener("click", () => {
-    for (const item of itensSvg) {
-        item.incluido = false;
-    }
-
+    for (const item of itensSvg) item.incluido = false;
     atualizarPranchasPorSelecao();
 });
-
 
 inputPasta.addEventListener("change", event => carregarArquivos(event.target.files));
 inputArquivos.addEventListener("change", event => carregarArquivos(event.target.files));
@@ -1315,7 +1279,6 @@ espacamentoPecas.addEventListener("input", () => {
     if (pranchas.length) limparSaida();
 });
 
-
 // =====================================================
 // INICIALIZAÇÃO
 // =====================================================
@@ -1325,8 +1288,7 @@ function iniciar() {
     limparSaida();
     atualizarListaArquivos();
     atualizarEstadoSelecao();
-    definirStatus("Pronto", "ok");
+    definirStatus(`Pronto · v${VERSAO_APLICACAO}`, "ok");
 }
-
 
 iniciar();

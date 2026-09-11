@@ -1,0 +1,29 @@
+Agregador de SVGs - NuRIA v4.0
+Correção K40 Whisperer / Inkscape
+
+Arquivos alterados:
+- index.html: atualiza o cache-buster para script.js?v=4
+- script.js: substituição completa da versão 3
+
+Correção principal:
+- A versão 3 colocava cada desenho dentro de um <svg> interno.
+- O K40 Whisperer não percorre elementos <svg> aninhados como grupos vetoriais.
+- A versão 4 transforma cada arquivo em um único <g> e converte o viewBox original
+  em uma matriz de transformação.
+- Vermelho (#FF0000) e azul (#0000FF) permanecem nos elementos originais.
+- Cada peça recebe ID peca_001, peca_002... e label com o nome do arquivo no Inkscape.
+
+Teste incluído:
+- prancha_B5_corte_1_CORRIGIDA_K40.svg
+  É a prancha enviada na conversa, reestruturada sem SVGs aninhados.
+
+Para testar localmente no projeto existente:
+1. Faça backup de index.html e script.js.
+2. Substitua esses dois arquivos pelos desta pasta.
+3. Na pasta do projeto, execute:
+   python3 -m http.server 8003
+4. Abra http://localhost:8003
+5. Gere uma prancha nova.
+6. Abra no Inkscape e no K40 Whisperer.
+
+Não é necessário alterar style.css.
