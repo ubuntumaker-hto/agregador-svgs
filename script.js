@@ -1,6 +1,6 @@
 // =====================================================
 // Agregador de SVGs - NuRIA
-// Versão 4.1 - formatos adicionais e padrões de uso
+// Versão 4.2.0 - formatos adicionais e padrões de uso
 //
 // Base v4:
 // - NÃO incorpora um <svg> dentro de outro <svg>.
@@ -15,7 +15,7 @@
 // - formatos A2, A3, A4, A5 e B5.
 // =====================================================
 
-const VERSAO_APLICACAO = "4.1";
+const VERSAO_APLICACAO = "4.2.0";
 
 const FORMATOS_FOLHA = {
     // Dimensões-base em retrato (mm). A orientação paisagem troca os eixos.
