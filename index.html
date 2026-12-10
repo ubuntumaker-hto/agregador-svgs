@@ -15,8 +15,34 @@
             white-space: nowrap;
         }
     </style>
+    <link rel="stylesheet" href="analytics.css">
+    <script type="module">
+        import { initAnalytics } from "./analytics.js";
+
+        initAnalytics({
+            measurementId: "G-M36REG812P",
+            productionUrl: new URL("https://ubuntumaker-hto.github.io/agregador-svgs/"),
+            pageTitle: "Agregador de SVGs - NuRIA",
+            environment: "test",
+            preferenceKey: "ubuntumaker-agregador-svgs-analytics-v1",
+            cookiePrefix: "um_agregador_svgs",
+            notice: document.querySelector("#aviso-cookies"),
+            preferences: document.querySelector("#preferencias-cookies"),
+            accept: document.querySelector("#aceitar-cookies"),
+            refuse: document.querySelector("#recusar-cookies"),
+        });
+    </script>
 </head>
 <body>
+
+<section id="aviso-cookies" class="aviso-cookies" aria-label="Cookies de estatísticas" hidden>
+    <p>Com sua autorização, usamos cookies do Google Analytics para medir visitas.</p>
+    <div class="acoes-cookies">
+        <button id="aceitar-cookies" type="button">Aceitar</button>
+        <button id="recusar-cookies" type="button">Recusar</button>
+    </div>
+</section>
+
 <main class="container">
     <header class="cabecalho">
         <div>
@@ -183,6 +209,9 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
-<script src="script.js?v=4.1"></script>
+<script src="script.js?v=4.2.0"></script>
+<button id="preferencias-cookies" type="button" aria-controls="aviso-cookies" hidden>
+    Preferências de cookies
+</button>
 </body>
 </html>

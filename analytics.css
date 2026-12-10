@@ -1,0 +1,59 @@
+.aviso-cookies:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    width: min(calc(100% - 24px), var(--largura, 72rem));
+    margin: 12px auto 0;
+    padding: 10px 14px;
+    border: 1px solid var(--borda-forte, #b8acb2);
+    border-radius: 8px;
+    background: var(--superficie, #fff);
+    color: var(--texto, #342a31);
+    font-size: .875rem;
+}
+
+.aviso-cookies p { margin: 0; }
+.acoes-cookies { display: flex; gap: 8px; }
+.acoes-cookies button,
+#preferencias-cookies {
+    color: var(--ubuntu-vinho, #531c33);
+    font: inherit;
+    cursor: pointer;
+}
+
+.acoes-cookies button {
+    min-width: 84px;
+    min-height: 44px;
+    padding: 4px 12px;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+    background: var(--superficie, #fff);
+}
+
+.acoes-cookies button:hover { background: var(--ubuntu-amarelo, #fff0be); }
+
+#preferencias-cookies {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    text-decoration: underline;
+}
+
+.acoes-cookies button:focus-visible,
+#preferencias-cookies:focus-visible {
+    outline: 3px solid var(--ubuntu-vinho, #531c33);
+    outline-offset: 4px;
+}
+#preferencias-cookies:not([hidden]) {
+    display: block;
+    width: max-content;
+    max-width: 100%;
+    margin: 12px auto;
+    padding: 8px 12px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    background: #fff;
+    color: #342a31;
+}
